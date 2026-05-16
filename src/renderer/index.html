@@ -615,7 +615,7 @@
       defs.forEach(def => {
         let values;
         if (def.key === 'brand') {
-          const brands = [...new Set(parts.map(p => p.brand))].sort((a,b) => a.localeCompare(b,'zh'));
+          const brands = [...new Set(parts.map(p => String(p.brand)).filter(Boolean))].sort((a,b) => a.localeCompare(b,'zh'));
           values = ['全部', ...brands];
         } else if (def.type === 'range') {
           values = ['全部', ...def.ranges.map(r => r.v)];
@@ -626,13 +626,13 @@
         } else if (def.type === 'radiator') {
           values = ['全部', '支持240+', '无水冷'];
         } else if (def.type === 'material') {
-          const mats = [...new Set(parts.map(p => p.specs?.material).filter(Boolean))].sort((a,b) => a.localeCompare(b,'zh'));
+          const mats = [...new Set(parts.map(p => String(p.specs?.material)).filter(Boolean))].sort((a,b) => a.localeCompare(b,'zh'));
           values = ['全部', ...mats.slice(0, 8)];
         } else {
           const fieldValues = [...new Set(parts.map(p => {
             let v = p.specs?.[def.field];
             if (v && def.labels) v = def.labels[v] || v;
-            return v;
+            return String(v);
           }).filter(Boolean))].sort((a,b) => a.localeCompare(b,'zh'));
           values = ['全部', ...fieldValues];
         }

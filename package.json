@@ -4,8 +4,8 @@
   "description": "PC组装定制工具",
   "main": "dist/main/index.js",
   "scripts": {
-    "dev": "npx tsc; if (-not (Test-Path dist\\renderer)) { New-Item -ItemType Directory -Path dist\\renderer -Force }; Copy-Item src\\renderer\\index.html dist\\renderer\\index.html -Force; npx electron .",
-    "build": "npx tsc; if (-not (Test-Path dist\\renderer)) { New-Item -ItemType Directory -Path dist\\renderer -Force }; Copy-Item src\\renderer\\index.html dist\\renderer\\index.html -Force; npx electron-builder",
+    "dev": "powershell -Command \"npx tsc; if (-not (Test-Path dist\\renderer)) { New-Item -ItemType Directory -Path dist\\renderer -Force }; Copy-Item src\\renderer\\index.html dist\\renderer\\index.html -Force; npx electron .\"",
+    "build": "powershell -Command \"npx tsc; if (-not (Test-Path dist\\renderer)) { New-Item -ItemType Directory -Path dist\\renderer -Force }; Copy-Item src\\renderer\\index.html dist\\renderer\\index.html -Force; npx electron-builder\"",
     "pack": "npx electron-builder --dir"
   },
   "keywords": ["pc", "builder", "computer"],
