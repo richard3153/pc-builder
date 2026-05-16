@@ -1,0 +1,36 @@
+{
+  "name": "pc-builder",
+  "version": "1.0.0",
+  "description": "PC组装定制工具",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "dev": "npx tsc; if (-not (Test-Path dist\\renderer)) { New-Item -ItemType Directory -Path dist\\renderer -Force }; Copy-Item src\\renderer\\index.html dist\\renderer\\index.html -Force; npx electron .",
+    "build": "npx tsc; if (-not (Test-Path dist\\renderer)) { New-Item -ItemType Directory -Path dist\\renderer -Force }; Copy-Item src\\renderer\\index.html dist\\renderer\\index.html -Force; npx electron-builder",
+    "pack": "npx electron-builder --dir"
+  },
+  "keywords": ["pc", "builder", "computer"],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2"
+  },
+  "dependencies": {
+    "electron-store": "^10.0.0"
+  },
+  "build": {
+    "appId": "com.pcbuilder.app",
+    "productName": "PC Builder",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    }
+  }
+}

@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PC Builder - 电脑组装定制工具</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #e6edf3; }
+    .app { display: grid; grid-template-columns: 220px 1fr 300px; height: 100vh; }
+
+    /* 左侧导航 */
+    .nav { background: #161b22; border-right: 1px solid #30363d; padding: 16px 0; overflow-y: auto; }
+    .nav h2 { padding: 0 16px 12px; font-size: 13px; color: #8b949e; border-bottom: 1px solid #30363d; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+    .nav-item { padding: 10px 16px; cursor: pointer; transition: background 0.15s; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .nav-item:hover { background: #21262d; }
+    .nav-item.active { background: #1f6feb; color: white; }
+    .nav-item .count { font-size: 11px; color: #8b949e; background: #30363d; padding: 2px 6px; border-radius: 10px; }
+    .nav-item.active .count { background: rgba(255,255,255,0.2); color: white; }
+
+    /* 中间内容区 */
+    .content { padding: 20px; overflow-y: auto; }
+    .content h1 { font-size: 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; }
+    .content h1 .subtitle { font-size: 13px; color: #8b949e; font-weight: normal; }
+    .parts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+
+    /* 配件卡片 */
+    .part-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 14px; cursor: pointer; transition: all 0.15s; position: relative; }
+    .part-card:hover { border-color: #388bfd; background: #1c2129; }
+    .part-card.selected { border-color: #3fb950; background: #1a2f1a; box-shadow: 0 0 0 1px #3fb950; }
+    .part-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .part-card .brand { font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; }
+    .part-card h3 { font-size: 14px; font-weight: 500; flex: 1; margin-right: 8px; line-height: 1.3; }
+    .part-card .selected-check { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; background: #3fb950; border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 12px; color: white; }
+    .part-card.selected .selected-check { display: flex; }
+    .price { margin: 8px 0; }
+    .price-range { color: #f0883e; font-weight: 600; font-size: 16px; }
+    .price-note { font-size: 11px; color: #8b949e; margin-left: 4px; }
+
+    /* 规格标签 */
+    .specs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .spec-tag { background: #21262d; color: #8b949e; font-size: 11px; padding: 3px 8px; border-radius: 4px; white-space: nowrap; }
+    .spec-tag.highlight { background: #1f3763; color: #58a6ff; }
+
+    /* 右侧配置面板 */
+    .config { background: #161b22; border-left: 1px solid #30363d; padding: 16px; display: flex; flex-direction: column; overflow-y: auto; }
+    .config h2 { font-size: 14px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #30363d; color: #8b949e; text-transform: uppercase; letter-spacing: 1px; }
+    .config-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #21262d; font-size: 13px; }
+    .config-item .name { color: #8b949e; width: 70px; flex-shrink: 0; }
+    .config-item .value { text-align: right; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+    .config-item .value.empty { color: #484f58; font-style: italic; }
+    .config-item .price { color: #f0883e; font-size: 11px; }
+    .config-total { margin-top: auto; padding-top: 16px; border-top: 2px solid #30363d; }
+    .config-total .label { font-size: 12px; color: #8b949e; text-transform: uppercase; letter-spacing: 1px; }
+    .config-total .price { color: #3fb950; font-size: 28px; font-weight: 700; }
+    .config-total .price-note { font-size: 12px; color: #8b949e; font-weight: normal; }
+    .btn { background: #238636; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 13px; margin-top: 10px; width: 100%; transition: background 0.15s; }
+    .btn:hover { background: #2ea043; }
+    .btn-secondary { background: #21262d; color: #e6edf3; border: 1px solid #30363d; }
+    .btn-secondary:hover { background: #30363d; }
+    .buy-btn { display: inline-flex; align-items: center; gap: 4px; background: #238636; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-top: 8px; text-decoration: none; transition: background 0.15s; }
+    .buy-btn:hover { background: #2ea043; }
+    .buy-btn svg { width: 14px; height: 14px; vertical-align: middle; }
+    .btn:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
+    #refreshBtn { background: #21262d; border: 1px solid #30363d; color: #8b949e; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; transition: all 0.15s; }
+    #refreshBtn:hover { background: #30363d; color: #e6edf3; border-color: #8b949e; }
+    #refreshBtn:active { transform: scale(0.95); }
+    #updateToast { display: none; background: #238636; color: white; padding: 8px 16px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; animation: fadeIn 0.3s; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* 错误提示 */
+    .errors { background: #490202; border: 1px solid #f85149; border-radius: 8px; padding: 12px; margin-bottom: 16px; display: none; max-height: 150px; overflow-y: auto; }
+    .errors.show { display: block; }
+    .errors h3 { color: #f85149; font-size: 13px; margin-bottom: 8px; }
+    .errors li { font-size: 12px; color: #ffa198; margin-left: 16px; margin-bottom: 4px; }
+
+    /* 品牌筛选 */
+    .filter-bar { display: block; margin-bottom: 14px; }
+    .filter-row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+    .filter-row-label { font-size: 12px; color: #8b949e; min-width: 70px; flex-shrink: 0; font-weight: 500; }
+    .filter-row .filter-btn { padding: 3px 9px; border-radius: 12px; font-size: 11px; cursor: pointer; transition: all 0.15s; }
+    .filter-row .filter-btn.active { background: #388bfd; border-color: #388bfd; color: white; }
+    .filter-btn { background: #21262d; border: 1px solid #30363d; color: #8b949e; padding: 5px 12px; border-radius: 20px; cursor: pointer; font-size: 12px; transition: all 0.15s; }
+    .filter-btn:hover { border-color: #8b949e; color: #e6edf3; }
+    .filter-btn.active { background: #388bfd; border-color: #388bfd; color: white; }
+
+    /* 价格统计 */
+    .price-stats { background: #1c2129; border-radius: 8px; padding: 12px; margin-bottom: 16px; display: flex; gap: 16px; }
+    .price-stat { text-align: center; flex: 1; }
+    .price-stat .label { font-size: 11px; color: #8b949e; }
+    .price-stat .value { font-size: 16px; font-weight: 600; color: #f0883e; }
+    .price-stat.highlight { background: #21262d; border-radius: 6px; padding: 8px; }
+    .price-stat.highlight .value { color: #3fb950; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="nav">
+      <h2>配件分类</h2>
+      <div class="nav-item active" data-category="cpus"><span>CPU</span><span class="count" id="count-cpus">0</span></div>
+      <div class="nav-item" data-category="motherboards"><span>主板</span><span class="count" id="count-motherboards">0</span></div>
+      <div class="nav-item" data-category="gpus"><span>显卡</span><span class="count" id="count-gpus">0</span></div>
+      <div class="nav-item" data-category="memory"><span>内存</span><span class="count" id="count-memory">0</span></div>
+      <div class="nav-item" data-category="storage"><span>存储</span><span class="count" id="count-storage">0</span></div>
+      <div class="nav-item" data-category="psus"><span>电源</span><span class="count" id="count-psus">0</span></div>
+      <div class="nav-item" data-category="cases"><span>机箱</span><span class="count" id="count-cases">0</span></div>
+      <div class="nav-item" data-category="coolers"><span>散热器</span><span class="count" id="count-coolers">0</span></div>
+    </div>
+
+    <div class="content">
+      <h1><span id="categoryTitle">CPU 处理器</span><span class="subtitle" id="categorySubtitle">选择 CPU</span><button id="refreshBtn" title="刷新配件列表" style="background:#21262d;border:1px solid #30363d;color:#8b949e;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:12px;margin-left:12px;transition:all 0.15s;">🔄 刷新</button></h1>
+      <div id="updateToast" style="display:none;background:#238636;color:white;padding:8px 16px;border-radius:6px;margin-bottom:12px;font-size:13px;animation:fadeIn 0.3s;">✓ 配件列表已更新</div>
+      <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center;">
+        <input id="searchInput" type="text" placeholder="🔍 搜索型号、规格、品牌..." style="flex:1;background:#21262d;border:1px solid #30363d;color:#e6edf3;padding:8px 12px;border-radius:6px;font-size:13px;outline:none;" />
+        <span id="searchCount" style="font-size:12px;color:#8b949e;white-space:nowrap;"></span>
+      </div>
+      <div class="errors" id="errors"><h3>⚠️ 兼容性问题</h3><ul id="errorList"></ul></div>
+      <div class="price-stats" id="priceStats">
+        <div class="price-stat"><div class="label">当前选择</div><div class="value" id="stat-selected">¥0</div></div>
+        <div class="price-stat highlight"><div class="label">总价区间</div><div class="value" id="stat-range">¥0 - ¥0</div></div>
+      </div>
+      <div class="filter-bar" id="filterBar"></div>
+      <div class="parts-grid" id="partsGrid"></div>
+    </div>
+
+    <div class="config">
+      <h2>当前配置</h2>
+      <div class="config-item"><span class="name">CPU</span><span class="value" id="cfg-cpu"><span class="empty">未选择</span></span></div>
+      <div class="config-item"><span class="name">主板</span><span class="value" id="cfg-motherboard"><span class="empty">未选择</span></span></div>
+      <div class="config-item"><span class="name">显卡</span><span class="value" id="cfg-gpu"><span class="empty">未选择</span></span></div>
+      <div class="config-item"><span class="name">内存</span><span class="value" id="cfg-memory"><span class="empty">未选择</span></span></div>
+      <div class="config-item"><span class="name">存储</span><span class="value" id="cfg-storage"><span class="empty">未选择</span></span></div>
+      <div class="config-item"><span class="name">电源</span><span class="value" id="cfg-psu"><span class="empty">未选择</span></span></div>
+      <div class="config-item"><span class="name">机箱</span><span class="value" id="cfg-case"><span class="empty">未选择</span></span></div>
+      <div class="config-item"><span class="name">散热器</span><span class="value" id="cfg-cooler"><span class="empty">未选择</span></span></div>
+      <div class="config-total">
+        <div class="label">预估总价区间</div>
+        <div class="price" id="totalPrice">¥0 - ¥0</div>
+        <div class="price-note">*价格来源：京东/淘宝/拼多多 2025-05</div>
+      </div>
+      <button class="btn btn-secondary" id="clearBtn">清空配置</button>
+      <button class="btn" id="exportBtn">导出配置清单</button>
+    </div>
+  </div>
+
+  <script>
+    console.log('[Script] Script starting...');
+    const CATEGORY_NAMES = {
+      cpus: 'CPU 处理器', motherboards: '主板', gpus: '显卡',
+      memory: '内存', storage: '存储', psus: '电源', cases: '机箱', coolers: '散热器'
+    };
+    const CATEGORY_SUBTITLES = {
+      cpus: '选择 CPU（中央处理器）', motherboards: '选择主板（决定平台和扩展性）',
+      gpus: '选择显卡（游戏/生产力核心）', memory: '选择内存（容量和代际很重要）',
+      storage: '选择存储（系统盘建议 NVMe）', psus: '选择电源（建议留 20% 余量）',
+      cases: '选择机箱（注意兼容尺寸）', coolers: '选择散热器（风冷 or 水冷）'
+    };
+    // 规格字段映射
+    const SPECS_DISPLAY = {
+      cpus: ['socket', 'cores', 'boostFreq', 'tdp', 'process'],
+      motherboards: ['socket', 'chipset', 'formFactor', 'memory', 'm2', 'pcie5'],
+      gpus: ['vram', 'busWidth', 'cuda', 'tdp', 'length'],
+      memory: ['type', 'speed', 'capacity', 'latency'],
+      storage: ['type', 'pcie', 'capacity', 'seqRead'],
+      psus: ['wattage', 'efficiency', 'modular'],
+      cases: ['formFactor', 'maxGpuLength', 'maxCoolerHeight', 'radiatorSupport'],
+      coolers: ['type', 'tdp', 'height', 'fanSize']
+    };
+    const SPECS_LABELS = {
+      socket: '插槽', chipset: '芯片组', cores: '核心', boostFreq: '睿频', tdp: 'TDP',
+      process: '制程', formFactor: '板型', memory: '内存', m2: 'M.2', pcie5: 'PCIe5',
+      vram: '显存', busWidth: '位宽', cuda: 'CUDA', length: '长度', type: '类型',
+      speed: '频率', capacity: '容量', latency: '延迟', pcie: '通道', seqRead: '读取',
+      wattage: '功率', efficiency: '效率', modular: '模组', maxGpuLength: 'GPU限长',
+      maxCoolerHeight: '散热限高', radiatorSupport: '水冷支持', fanSize: '风扇',
+      arch: '架构', iGPU: '核显', cache: '缓存', threads: '线程', baseFreq: '基础频率'
+    };
+
+    let partsData = {};
+    let config = { cpu: null, motherboard: null, gpu: null, memory: null, storage: null, psu: null, case: null, cooler: null };
+    let currentCategory = 'cpus';
+    let activeBrand = '全部';
+    let activeSearch = '';
+    let activeFilters = {}; // { key: value }
+    let brands = [];
+
+    // 筛选定义
+    const FILTER_DEFS = {
+      cpus: [
+        { key: 'brand', label: '品牌' },
+        { key: 'cores', label: '核心数', field: 'cores', type: 'range', ranges: [{v:'4核',lo:4,hi:6},{v:'6核',lo:6,hi:8},{v:'8核',lo:8,hi:10},{v:'10核',lo:10,hi:12},{v:'12核',lo:12,hi:14},{v:'14核',lo:14,hi:16},{v:'16核',lo:16,hi:20},{v:'20核',lo:20,hi:24},{v:'24核',lo:24,hi:32},{v:'32核+',lo:32,hi:999}] },
+        { key: 'threads', label: '线程数', field: 'threads', type: 'range', ranges: [{v:'8线程',lo:8,hi:12},{v:'12线程',lo:12,hi:16},{v:'16线程',lo:16,hi:20},{v:'20线程',lo:20,hi:24},{v:'24线程',lo:24,hi:28},{v:'28线程+',lo:28,hi:999}] },
+        { key: 'socket', label: '插槽', field: 'socket' },
+        { key: 'tdp', label: 'TDP', field: 'tdp', type: 'range', ranges: [{v:'≤65W',lo:0,hi:65},{v:'65-120W',lo:65,hi:120},{v:'120-170W',lo:120,hi:170},{v:'170-280W',lo:170,hi:280},{v:'280-350W',lo:280,hi:350},{v:'>350W',lo:350,hi:9999}] },
+      ],
+      motherboards: [
+        { key: 'brand', label: '品牌' },
+        { key: 'chipset', label: '芯片组', field: 'chipset' },
+        { key: 'socket', label: '插槽', field: 'socket' },
+        { key: 'memoryType', label: '内存类型', field: 'memoryType', labels: { DDR4: 'DDR4', DDR5: 'DDR5' } },
+        { key: 'formFactor', label: '板型', field: 'formFactor' },
+        { key: 'pcie5', label: 'PCIe 5.0', field: 'pcie5', type: 'bool' },
+      ],
+      gpus: [
+        { key: 'brand', label: '品牌' },
+        { key: 'vram', label: '显存', field: 'vram', type: 'range', ranges: [{v:'4GB',lo:4,hi:6},{v:'6GB',lo:6,hi:8},{v:'8GB',lo:8,hi:10},{v:'10GB',lo:10,hi:12},{v:'12GB',lo:12,hi:16},{v:'16GB',lo:16,hi:20},{v:'20GB',lo:20,hi:24},{v:'24GB+',lo:24,hi:999}] },
+        { key: 'vramType', label: 'GDDR', field: 'vramType', labels: { GDDR6X: 'GDDR6X', GDDR6: 'GDDR6', GDDR7: 'GDDR7', 'GDDR7 ECC': 'GDDR7 ECC' } },
+        { key: 'tdp', label: 'TDP', field: 'tdp', type: 'range', ranges: [{v:'≤100W',lo:0,hi:100},{v:'100-200W',lo:100,hi:200},{v:'200-300W',lo:200,hi:300},{v:'300-400W',lo:300,hi:400},{v:'400-500W',lo:400,hi:500},{v:'>500W',lo:500,hi:9999}] },
+        { key: 'length', label: '长度', field: 'length', type: 'range', ranges: [{v:'≤250mm',lo:0,hi:250},{v:'250-300mm',lo:250,hi:300},{v:'300-340mm',lo:300,hi:340},{v:'340-400mm',lo:340,hi:400},{v:'>400mm',lo:400,hi:9999}] },
+      ],
+      memory: [
+        { key: 'brand', label: '品牌' },
+        { key: 'type', label: '类型', field: 'type' },
+        { key: 'frequency', label: '频率', field: 'speed', type: 'range', ranges: [{v:'DDR4',lo:0,hi:1,special:true},{v:'2666-3200',lo:2666,hi:3200},{v:'3600-4000',lo:3600,hi:4000},{v:'DDR5',lo:0,hi:1,specialDDR5:true},{v:'4800-5600',lo:4800,hi:5600},{v:'6000-6400',lo:6000,hi:6400},{v:'6800-7200',lo:6800,hi:7200},{v:'>7200',lo:7200,hi:99999}] },
+        { key: 'capacity', label: '容量', field: 'capacity', type: 'range', ranges: [{v:'8GB',lo:8,hi:12},{v:'16GB',lo:16,hi:24},{v:'24GB',lo:24,hi:32},{v:'32GB',lo:32,hi:48},{v:'48GB',lo:48,hi:64},{v:'64GB+',lo:64,hi:999}] },
+      ],
+      storage: [
+        { key: 'brand', label: '品牌' },
+        { key: 'type', label: '类型', field: 'type' },
+        { key: 'capacity', label: '容量', field: 'capacity', type: 'range', ranges: [{v:'≤500GB',lo:0,hi:500},{v:'500GB-1TB',lo:500,hi:1000},{v:'1TB',lo:1000,hi:1200},{v:'1-2TB',lo:1000,hi:2048},{v:'2TB',lo:2000,hi:2500},{v:'2-4TB',lo:2000,hi:4096},{v:'4TB+',lo:4096,hi:99999}] },
+        { key: 'interface', label: '接口', field: 'interface' },
+      ],
+      psus: [
+        { key: 'brand', label: '品牌' },
+        { key: 'wattage', label: '功率', field: 'wattage', type: 'range', ranges: [{v:'300-450W',lo:300,hi:450},{v:'450-550W',lo:450,hi:550},{v:'550-650W',lo:550,hi:650},{v:'650-750W',lo:650,hi:750},{v:'750-850W',lo:750,hi:850},{v:'850-1000W',lo:850,hi:1000},{v:'>1000W',lo:1000,hi:99999}] },
+        { key: 'efficiency', label: '效率', field: 'efficiency' },
+        { key: 'atxVersion', label: 'ATX', field: 'atxVersion', labels: { 'ATX 3.0': 'ATX 3.0', 'ATX 3.1': 'ATX 3.1' } },
+        { key: 'modular', label: '模组', field: 'modular', type: 'modular' },
+        { key: 'formFactor', label: '规格', field: 'formFactor' },
+      ],
+      cases: [
+        { key: 'brand', label: '品牌' },
+        { key: 'formFactor', label: '板型', field: 'formFactor' },
+        { key: 'maxGpuLength', label: 'GPU限长', field: 'maxGpuLength', type: 'range', ranges: [{v:'≤250mm',lo:0,hi:250},{v:'250-300mm',lo:250,hi:300},{v:'300-340mm',lo:300,hi:340},{v:'340-400mm',lo:340,hi:400},{v:'400-450mm',lo:400,hi:450},{v:'>450mm',lo:450,hi:9999}] },
+        { key: 'maxCoolerHeight', label: '散热限高', field: 'maxCoolerHeight', type: 'range', ranges: [{v:'≤120mm',lo:0,hi:120},{v:'120-140mm',lo:120,hi:140},{v:'140-160mm',lo:140,hi:160},{v:'160-180mm',lo:160,hi:180},{v:'>180mm',lo:180,hi:9999}] },
+        { key: 'radiatorSupport', label: '水冷支持', field: 'radiatorSupport', type: 'radiator' },
+        { key: 'material', label: '材质', field: 'material', type: 'material' },
+      ],
+      coolers: [
+        { key: 'brand', label: '品牌' },
+        { key: 'type', label: '类型', field: 'type' },
+        { key: 'fanSize', label: '风扇', field: 'fanSize' },
+        { key: 'tdp', label: 'TDP', field: 'tdp', type: 'range', ranges: [{v:'≤130W',lo:0,hi:130},{v:'130-180W',lo:130,hi:180},{v:'180-220W',lo:180,hi:220},{v:'220-280W',lo:220,hi:280},{v:'280-350W',lo:280,hi:350},{v:'>350W',lo:350,hi:9999}] },
+        { key: 'rgb', label: 'RGB', field: 'rgb', type: 'bool' },
+      ],
+    };
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      console.log('[Renderer] DOMContentLoaded, fetching parts...');
+      try {
+        partsData = await window.electronAPI.getAllParts();
+        console.log('[Renderer] Received partsData, categories:', Object.keys(partsData).join(', '));
+      } catch (err) {
+        console.error('[Renderer] Failed to get parts:', err);
+      }
+      updateCategoryCounts();
+      setupNav();
+      setupSearch();
+      setupRefresh();
+      renderParts();
+      document.getElementById('clearBtn').onclick = clearConfig;
+      document.getElementById('exportBtn').onclick = exportConfig;
+    });
+
+    function setupRefresh() {
+      const refreshBtn = document.getElementById('refreshBtn');
+      refreshBtn.addEventListener('click', async () => {
+        refreshBtn.textContent = '⏳ 刷新中...';
+        refreshBtn.disabled = true;
+        partsData = await window.electronAPI.refreshParts();
+        updateCategoryCounts();
+        renderParts();
+        showUpdateToast('配件列表已刷新');
+        setTimeout(() => {
+          refreshBtn.textContent = '🔄 刷新';
+          refreshBtn.disabled = false;
+        }, 500);
+      });
+    }
+
+    function showUpdateToast(message) {
+      const toast = document.getElementById('updateToast');
+      toast.textContent = '✓ ' + message;
+      toast.style.display = 'block';
+      setTimeout(() => {
+        toast.style.display = 'none';
+      }, 3000);
+    }
+
+    window.electronAPI.onPartsUpdated(() => {
+      window.electronAPI.getAllParts().then(data => {
+        partsData = data;
+        updateCategoryCounts();
+        renderParts();
+        showUpdateToast('配件列表已自动更新');
+      });
+    });
+
+    function setupSearch() {
+      const input = document.getElementById('searchInput');
+      input.addEventListener('input', () => {
+        activeSearch = input.value.trim().toLowerCase();
+        renderParts();
+      });
+    }
+
+    function getGenerationScore(part) {
+      if (part.releaseYear && part.releaseMonth) {
+        return part.releaseYear * 12 + part.releaseMonth;
+      }
+      
+      const name = (part.name || '').toLowerCase();
+      const micro = (part.specs?.microarchitecture || '').toLowerCase();
+      const gen = (part.specs?.gen || '').toLowerCase();
+      const combined = (micro + ' ' + gen).toLowerCase();
+      let score = 0;
+
+      const archScores = {
+        'zen 5': 2024 * 12 + 7, 'zen 5c': 2024 * 12 + 7,
+        'zen 4': 2022 * 12 + 9, 'zen 4c': 2022 * 12 + 9,
+        'zen 3': 2020 * 12 + 11, 'zen 3c': 2020 * 12 + 11,
+        'zen 2': 2019 * 12 + 7, 'zen+': 2018 * 12 + 4,
+        'arrow lake': 2024 * 12 + 1, 'arrow lake-s': 2024 * 12 + 1,
+        'meteor lake': 2023 * 12 + 12,
+        'raptor lake': 2022 * 12 + 10, 'raptor lake-s': 2022 * 12 + 10,
+        'alder lake': 2021 * 12 + 11,
+        'rocket lake': 2021 * 12 + 3,
+        'comet lake': 2020 * 12 + 4,
+        'skylake': 2015 * 12 + 8,
+        'granite ridge': 2023 * 12 + 6,
+        'lion cove': 2023 * 12 + 12,
+        'skylake-x': 2017 * 12 + 6,
+      };
+
+      for (const [key, val] of Object.entries(archScores)) {
+        if (combined.includes(key)) { score = val; break; }
+      }
+
+      if (score === 0 && gen) {
+        const genMatch = gen.match(/(\d+)/);
+        if (genMatch) {
+          const genNum = parseInt(genMatch[1]);
+          if (/ultra/.test(gen)) {
+            score = 2023 * 12 + 12;
+          } else if (/代数|代/.test(gen)) {
+            score = (2010 + genNum) * 12 + 6;
+          }
+        }
+      }
+
+      if (/core\s*(i9|i7|i5|i3|ultra\s*9|ultra\s*7|ultra\s*5)/.test(name) && score === 0) {
+        const match = name.match(/core\s*(i9|i7|i5|i3|ultra\s*9|ultra\s*7|ultra\s*5)[-–]?\s*(\d+)/);
+        if (match) {
+          const genNum = parseInt(match[2].substring(0, 2));
+          if (genNum >= 90) score = 2024 * 12 + 7;
+          else if (genNum >= 80) score = 2023 * 12 + 12;
+          else if (genNum >= 70) score = 2022 * 12 + 10;
+          else if (genNum >= 60) score = 2021 * 12 + 11;
+          else if (genNum >= 50) score = 2020 * 12 + 11;
+          else if (genNum >= 40) score = 2019 * 12 + 6;
+          else if (genNum >= 30) score = 2018 * 12 + 10;
+          else score = (2010 + Math.floor(genNum/10)) * 12 + 6;
+        }
+      } else if (/ryzen\s*(9|7|5|3)\s*\d/.test(name) && score === 0) {
+        const match = name.match(/ryzen\s*(9|7|5|3)\s*(\d+)/);
+        if (match) {
+          const genNum = parseInt(match[2].substring(0, 2));
+          if (genNum >= 90) score = 2024 * 12 + 7;
+          else if (genNum >= 70) score = 2022 * 12 + 9;
+          else if (genNum >= 50) score = 2020 * 12 + 11;
+          else if (genNum >= 30) score = 2019 * 12 + 7;
+          else if (genNum >= 20) score = 2018 * 12 + 4;
+          else score = (2010 + Math.floor(genNum/10)) * 12 + 6;
+        }
+      } else if (/rtx\s*4090/.test(name) && score === 0) score = 2022 * 12 + 9;
+      else if (/rtx\s*4080/.test(name) && score === 0) score = 2022 * 12 + 11;
+      else if (/rtx\s*4070/.test(name) && score === 0) score = 2023 * 12 + 4;
+      else if (/rtx\s*4060/.test(name) && score === 0) score = 2023 * 12 + 6;
+      else if (/rtx\s*40/.test(name) && score === 0) score = 2022 * 12 + 9;
+      else if (/rtx\s*3090/.test(name) && score === 0) score = 2020 * 12 + 9;
+      else if (/rtx\s*3080/.test(name) && score === 0) score = 2020 * 12 + 9;
+      else if (/rtx\s*30/.test(name) && score === 0) score = 2020 * 12 + 9;
+      else if (/rx\s*7900/.test(name) && score === 0) score = 2022 * 12 + 12;
+      else if (/rx\s*7800/.test(name) && score === 0) score = 2023 * 12 + 9;
+      else if (/rx\s*7600/.test(name) && score === 0) score = 2023 * 12 + 5;
+      else if (/rx\s*7/.test(name) && score === 0) score = 2022 * 12 + 12;
+      else if (/rx\s*6/.test(name) && score === 0) score = 2020 * 12 + 11;
+      
+      if (score === 0) score = 2020 * 12 + 6;
+      
+      return score;
+    }
+
+    function sortParts(a, b) {
+      const yearA = a.releaseYear || 2020;
+      const monthA = a.releaseMonth || 6;
+      const dayA = a.releaseDay || 15;
+      const yearB = b.releaseYear || 2020;
+      const monthB = b.releaseMonth || 6;
+      const dayB = b.releaseDay || 15;
+      
+      const dateA = yearA * 10000 + monthA * 100 + dayA;
+      const dateB = yearB * 10000 + monthB * 100 + dayB;
+      
+      if (dateA !== dateB) return dateB - dateA;
+      
+      const priceA = a.priceMin || 0;
+      const priceB = b.priceMin || 0;
+      
+      return priceB - priceA;
+    }
+
+    function updateCategoryCounts() {
+      Object.keys(CATEGORY_NAMES).forEach(cat => {
+        const el = document.getElementById(`count-${cat}`);
+        if (el) el.textContent = partsData[cat]?.length || 0;
+      });
+    }
+
+    function setupNav() {
+      document.querySelectorAll('.nav-item').forEach(el => {
+        el.onclick = () => {
+          document.querySelector('.nav-item.active')?.classList.remove('active');
+          el.classList.add('active');
+          currentCategory = el.dataset.category;
+          console.log('[setupNav] Switched to category:', currentCategory);
+          document.getElementById('categoryTitle').textContent = CATEGORY_NAMES[currentCategory];
+          document.getElementById('categorySubtitle').textContent = CATEGORY_SUBTITLES[currentCategory];
+          document.getElementById('searchInput').value = '';
+          activeSearch = '';
+          activeBrand = '全部';
+          activeFilters = {}; // 重置所有筛选器
+          // 移除旧的兼容性提示
+          const hint = document.getElementById('compatibilityHint');
+          if (hint) hint.remove();
+          renderParts();
+        };
+      });
+    }
+
+    async function renderParts() {
+      const configKey = getConfigKey(currentCategory);
+      const selectedId = config[configKey]?.id;
+
+      // 获取所有配件
+      const allParts = partsData[currentCategory] || [];
+      console.log('[renderParts] currentCategory:', currentCategory);
+      console.log('[renderParts] allParts count:', allParts.length);
+      if (allParts.length > 0) {
+        console.log('[renderParts] First part:', allParts[0].name, 'Brand:', allParts[0].brand);
+      }
+
+      // 获取兼容性过滤后的配件
+      let filteredParts;
+      try {
+        filteredParts = await window.electronAPI.getFilteredParts(currentCategory, config);
+        console.log('[renderParts] filteredParts count:', filteredParts.length);
+      } catch (err) {
+        console.error('[renderParts] getFilteredParts error:', err);
+        filteredParts = allParts;
+      }
+      
+      // 检查是否有过滤（配件数量不同）
+      const isFiltered = filteredParts.length !== allParts.length;
+      
+      // 品牌列表（基于过滤后的配件）
+      brands = ['全部', ...new Set(filteredParts.map(p => p.brand))];
+      
+      // 如果当前选中的品牌不在过滤后的列表中，重置为全部
+      if (activeBrand !== '全部' && !brands.includes(activeBrand)) activeBrand = '全部';
+
+      renderFilterBar();
+      
+      // 显示过滤状态
+      const filterBar = document.getElementById('filterBar');
+      if (isFiltered && filterBar) {
+        // 在品牌筛选栏前添加兼容性提示
+        const existingHint = document.getElementById('compatibilityHint');
+        if (!existingHint && (config.cpu || config.motherboard || config.case || config.gpu)) {
+          const hint = document.createElement('div');
+          hint.id = 'compatibilityHint';
+          hint.style.cssText = 'background:#1f3763;color:#58a6ff;padding:6px 12px;border-radius:6px;font-size:12px;margin-bottom:8px;display:flex;align-items:center;gap:6px;';
+          hint.innerHTML = `<span>🔍 已根据当前配置自动过滤不兼容配件</span><span style="color:#8b949e;">（${filteredParts.length}/${allParts.length} 个兼容）</span>`;
+          filterBar.parentElement.insertBefore(hint, filterBar);
+        } else if (existingHint) {
+          existingHint.querySelector('span:last-child').textContent = `（${filteredParts.length}/${allParts.length} 个兼容）`;
+        }
+      } else {
+        const existingHint = document.getElementById('compatibilityHint');
+        if (existingHint) existingHint.remove();
+      }
+
+      // 筛选（品牌 + 搜索 + 高级筛选）- 基于兼容性过滤后的结果
+      let filtered = filteredParts;
+      // 按上市时间降序，时间相同则按价格降序
+      filtered = filtered.slice().sort(sortParts);
+      // 应用高级筛选
+      filtered = applyFilters(filtered);
+      // 搜索
+      if (activeSearch) {
+        filtered = filtered.filter(p =>
+          p.name.toLowerCase().includes(activeSearch) ||
+          p.brand.toLowerCase().includes(activeSearch) ||
+          p.id.toLowerCase().includes(activeSearch) ||
+          JSON.stringify(p.specs).toLowerCase().includes(activeSearch)
+        );
+      }
+      
+      // 搜索计数提示
+      document.getElementById('searchCount').textContent = activeSearch || isFiltered || Object.keys(activeFilters).length ? `${filtered.length} / ${allParts.length} 条` : '';
+
+      const grid = document.getElementById('partsGrid');
+      grid.innerHTML = filtered.map(p => {
+        const releaseDate = p.releaseYear ? `${p.releaseYear}-${(p.releaseMonth || 1).toString().padStart(2,'0')}-${(p.releaseDay || 1).toString().padStart(2,'0')}` : '';
+        return `
+        <div class="part-card ${p.id === selectedId ? 'selected' : ''}" data-id="${p.id}" data-brand="${p.brand}">
+          <div class="selected-check">✓</div>
+          <div class="part-card-header">
+            <div class="brand">${p.brand}</div>
+            ${releaseDate ? `<div class="release-date" style="font-size:11px;color:#8b949e;">${releaseDate}</div>` : ''}
+          </div>
+          <h3>${p.name}</h3>
+          <div class="price">
+            <span class="price-range">¥${p.priceMin.toLocaleString()}</span>
+            ${p.priceMax !== p.priceMin ? `<span class="price-note">- ¥${p.priceMax.toLocaleString()}</span>` : ''}
+          </div>
+<a class="buy-btn" data-url="${p.url || ''}" href="javascript:void(0)" onclick="event.stopPropagation(); window.electronAPI && window.electronAPI.openExternal(this.dataset.url)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;vertical-align:middle"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg> 查看价格</a>
+          <div class="specs">
+            ${getSpecTags(p)}
+          </div>
+        </div>
+      `;}).join('');
+
+      // 更新价格统计
+      updatePriceStats(filtered, selectedId);
+
+      grid.querySelectorAll('.part-card').forEach(el => {
+        el.onclick = (e) => { var t = e.target || {}; if (t.closest && t.closest('.buy-btn')) return; selectPart(configKey, filtered.find(p => p.id === el.dataset.id)); }
+      });
+    }
+    
+    // 初始化时同步调用（因为没有配置）
+    function renderPartsSync() {
+      const parts = partsData[currentCategory] || [];
+      const configKey = getConfigKey(currentCategory);
+      const selectedId = config[configKey]?.id;
+      
+      brands = ['全部', ...new Set(parts.map(p => p.brand))];
+      renderFilterBar();
+      
+      let filtered = applyFilters(parts);
+      // 按上市时间降序，时间相同则按价格降序
+      filtered = filtered.slice().sort(sortParts);
+      // 搜索
+      if (activeSearch) {
+        filtered = filtered.filter(p =>
+          p.name.toLowerCase().includes(activeSearch) ||
+          p.brand.toLowerCase().includes(activeSearch) ||
+          p.id.toLowerCase().includes(activeSearch) ||
+          JSON.stringify(p.specs).toLowerCase().includes(activeSearch)
+        );
+      }
+      
+      document.getElementById('searchCount').textContent = activeSearch || Object.keys(activeFilters).length ? `${filtered.length} / ${parts.length} 条` : '';
+
+      const grid = document.getElementById('partsGrid');
+      grid.innerHTML = filtered.map(p => {
+        const releaseDate = p.releaseYear ? `${p.releaseYear}-${(p.releaseMonth || 1).toString().padStart(2,'0')}-${(p.releaseDay || 1).toString().padStart(2,'0')}` : '';
+        return `
+        <div class="part-card ${p.id === selectedId ? 'selected' : ''}" data-id="${p.id}" data-brand="${p.brand}">
+          <div class="selected-check">✓</div>
+          <div class="part-card-header">
+            <div class="brand">${p.brand}</div>
+            ${releaseDate ? `<div class="release-date" style="font-size:11px;color:#8b949e;">${releaseDate}</div>` : ''}
+          </div>
+          <h3>${p.name}</h3>
+          <div class="price">
+            <span class="price-range">¥${p.priceMin.toLocaleString()}</span>
+            ${p.priceMax !== p.priceMin ? `<span class="price-note">- ¥${p.priceMax.toLocaleString()}</span>` : ''}
+          </div>
+<a class="buy-btn" data-url="${p.url || ''}" href="javascript:void(0)" onclick="event.stopPropagation(); window.electronAPI && window.electronAPI.openExternal(this.dataset.url)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;vertical-align:middle"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg> 查看价格</a>
+          <div class="specs">
+            ${getSpecTags(p)}
+          </div>
+        </div>
+      `;}).join('');
+      
+      updatePriceStats(filtered, selectedId);
+      grid.querySelectorAll('.part-card').forEach(el => {
+        el.onclick = (e) => { var t = e.target || {}; if (t.closest && t.closest('.buy-btn')) return; selectPart(configKey, filtered.find(p => p.id === el.dataset.id)); }
+      });
+    }
+
+    function getSpecTags(part) {
+      const fields = SPECS_DISPLAY[currentCategory] || [];
+      return fields.map(f => {
+        const v = part.specs[f];
+        if (v === undefined || v === null) return '';
+        const label = SPECS_LABELS[f] || f;
+        const val = typeof v === 'number' ? (f === 'tdp' || f === 'wattage' || f === 'height' || f === 'length' || f === 'boostFreq' || f === 'baseFreq' || f === 'seqRead' ? `${v}${f.includes('Freq') || f === 'seqRead' ? 'MB/s' : 'mm'}` : v) : v;
+        return `<span class="spec-tag${['socket', 'chipset', 'formFactor', 'type', 'memory'].includes(f) ? ' highlight' : ''}">${label}: ${val}</span>`;
+      }).join('');
+    }
+
+    function getConfigKey(category) {
+      const map = { cpus: 'cpu', motherboards: 'motherboard', gpus: 'gpu', memory: 'memory', storage: 'storage', psus: 'psu', cases: 'case', coolers: 'cooler' };
+      return map[category];
+    }
+
+    function renderFilterBar() {
+      const bar = document.getElementById('filterBar');
+      const defs = FILTER_DEFS[currentCategory] || [];
+      const parts = partsData[currentCategory] || [];
+      let html = '';
+      defs.forEach(def => {
+        let values;
+        if (def.key === 'brand') {
+          const brands = [...new Set(parts.map(p => p.brand))].sort((a,b) => a.localeCompare(b,'zh'));
+          values = ['全部', ...brands];
+        } else if (def.type === 'range') {
+          values = ['全部', ...def.ranges.map(r => r.v)];
+        } else if (def.type === 'bool') {
+          values = ['全部', '是', '否'];
+        } else if (def.type === 'modular') {
+          values = ['全部', '全模组', '半模组', '非模组'];
+        } else if (def.type === 'radiator') {
+          values = ['全部', '支持240+', '无水冷'];
+        } else if (def.type === 'material') {
+          const mats = [...new Set(parts.map(p => p.specs?.material).filter(Boolean))].sort((a,b) => a.localeCompare(b,'zh'));
+          values = ['全部', ...mats.slice(0, 8)];
+        } else {
+          const fieldValues = [...new Set(parts.map(p => {
+            let v = p.specs?.[def.field];
+            if (v && def.labels) v = def.labels[v] || v;
+            return v;
+          }).filter(Boolean))].sort((a,b) => a.localeCompare(b,'zh'));
+          values = ['全部', ...fieldValues];
+        }
+        const active = activeFilters[def.key];
+        const validActive = values.includes(active) ? active : '全部';
+        if (active !== validActive) activeFilters[def.key] = validActive;
+        html += `<div class="filter-row">`;
+        html += `<span class="filter-row-label">${def.label}:</span>`;
+        values.slice(0, 20).forEach(v => {
+          html += `<button class="filter-btn${v === validActive ? ' active' : ''}" data-key="${def.key}" data-val="${v}">${v}</button>`;
+        });
+        html += `</div>`;
+      });
+      bar.innerHTML = html;
+      bar.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.onclick = () => {
+          const key = btn.dataset.key, val = btn.dataset.val;
+          activeFilters[key] = val;
+          renderFilterBar();
+          renderParts();
+        };
+      });
+    }
+
+    function matchesRange(num, ranges, rangeDef) {
+      const val = rangeDef.v;
+      if (val === 'DDR4') return num >= 2133 && num <= 3200;
+      if (val === 'DDR5') return num >= 4800;
+      return num >= rangeDef.lo && num <= rangeDef.hi;
+    }
+
+    function applyFilters(parts) {
+      let result = parts;
+      for (const [key, val] of Object.entries(activeFilters)) {
+        if (!val || val === '全部') continue;
+        const def = (FILTER_DEFS[currentCategory] || []).find(f => f.key === key);
+        if (!def) continue;
+        if (def.key === 'brand') {
+          result = result.filter(p => p.brand === val);
+        } else if (def.type === 'range') {
+          const rangeDef = def.ranges.find(r => r.v === val);
+          if (rangeDef) {
+            const field = def.field || key;
+            result = result.filter(p => {
+              const num = parseInt(p.specs?.[field]) || 0;
+              if (rangeDef.v === 'DDR4') return p.specs?.type === 'DDR4';
+              if (rangeDef.v === 'DDR5') return p.specs?.type === 'DDR5';
+              return num >= rangeDef.lo && num <= rangeDef.hi;
+            });
+          }
+        } else if (def.type === 'bool') {
+          const boolVal = val === '是';
+          result = result.filter(p => !!p.specs?.[def.field] === boolVal);
+        } else if (def.type === 'modular') {
+          if (val === '全模组') result = result.filter(p => (p.specs?.modular === 'Full Modular' || p.specs?.modular === '全模组'));
+          else if (val === '半模组') result = result.filter(p => p.specs?.modular === true && p.specs?.modular !== 'Full Modular' && p.specs?.modular !== '全模组');
+          else if (val === '非模组') result = result.filter(p => p.specs?.modular === false);
+        } else if (def.type === 'radiator') {
+          if (val === '支持240+') result = result.filter(p => p.specs?.radiatorSupport && p.specs?.radiatorSupport !== '无' && p.specs?.radiatorSupport !== '120mm');
+          else if (val === '无水冷') result = result.filter(p => !p.specs?.radiatorSupport || p.specs?.radiatorSupport === '无' || p.specs?.radiatorSupport === '120mm');
+        } else if (def.type === 'material') {
+          result = result.filter(p => (p.specs?.material || '').includes(val));
+        } else {
+          let fieldVal = p => p.specs?.[def.field];
+          result = result.filter(p => {
+            let v = p.specs?.[def.field];
+            if (def.labels) v = Object.entries(def.labels).find(([k]) => k === v)?.[1] || v;
+            return v === val;
+          });
+        }
+      }
+      return result;
+    }
+
+    function updatePriceStats(parts, selectedId) {
+      const selected = parts.find(p => p.id === selectedId);
+      if (selected) {
+        document.getElementById('stat-selected').textContent = `¥${selected.priceMin.toLocaleString()}${selected.priceMax !== selected.priceMin ? ' - ¥' + selected.priceMax.toLocaleString() : ''}`;
+      } else {
+        document.getElementById('stat-selected').textContent = '¥0';
+      }
+      if (parts.length) {
+        const min = parts.reduce((a, b) => a + b.priceMin, 0);
+        const max = parts.reduce((a, b) => a + b.priceMax, 0);
+        // 全部选最低/最高
+        const allMin = parts.reduce((a, b) => a + b.priceMin, 0);
+        const allMax = parts.reduce((a, b) => a + b.priceMax, 0);
+        document.getElementById('stat-range').textContent = `¥${allMin.toLocaleString()} - ¥${allMax.toLocaleString()}`;
+      }
+    }
+
+    async function selectPart(key, part) {
+      config[key] = part;
+      await renderParts();
+      updateConfigPanel();
+      await checkCompatibility();
+    }
+
+    function updateConfigPanel() {
+      const cfgMap = { cpu: 'cpu', motherboard: 'motherboard', gpu: 'gpu', memory: 'memory', storage: 'storage', psu: 'psu', case: 'case', cooler: 'cooler' };
+      let totalMin = 0, totalMax = 0;
+      Object.entries(cfgMap).forEach(([k, id]) => {
+        const p = config[id];
+        const el = document.getElementById(`cfg-${k}`);
+        if (p) {
+          el.innerHTML = `<span>${p.name}</span> <span class="price">¥${p.priceMin.toLocaleString()}${p.priceMax !== p.priceMin ? '+' : ''}</span>`;
+          totalMin += p.priceMin;
+          totalMax += p.priceMax;
+        } else {
+          el.innerHTML = '<span class="empty">未选择</span>';
+        }
+      });
+      document.getElementById('totalPrice').innerHTML = `¥${totalMin.toLocaleString()} - ¥${totalMax.toLocaleString()}`;
+    }
+
+    async function checkCompatibility() {
+      const errors = await window.electronAPI.checkCompatibility(config);
+      const errEl = document.getElementById('errors');
+      const listEl = document.getElementById('errorList');
+      if (errors.length) {
+        errEl.classList.add('show');
+        listEl.innerHTML = errors.map(e => `<li>${e}</li>`).join('');
+      } else {
+        errEl.classList.remove('show');
+      }
+    }
+
+    function clearConfig() {
+      Object.keys(config).forEach(k => config[k] = null);
+      activeFilters = {}; // 重置高级筛选
+      const hint = document.getElementById('compatibilityHint');
+      if (hint) hint.remove();
+      renderPartsSync();
+      updateConfigPanel();
+      document.getElementById('errors').classList.remove('show');
+    }
+
+    function exportConfig() {
+      const cfgMap = { cpu: 'CPU', motherboard: '主板', gpu: '显卡', memory: '内存', storage: '存储', psu: '电源', case: '机箱', cooler: '散热器' };
+      const lines = ['='.repeat(50), '  PC 配置清单', '  生成时间: ' + new Date().toLocaleString('zh-CN'), '='.repeat(50), ''];
+      Object.entries(cfgMap).forEach(([k, label]) => {
+        const p = config[k];
+        if (p) {
+          lines.push(`【${label}】`);
+          lines.push(`  ${p.name}`);
+          lines.push(`  价格: ¥${p.priceMin.toLocaleString()} - ¥${p.priceMax.toLocaleString()}`);
+          lines.push(`  品牌: ${p.brand}`);
+          const specs = Object.entries(p.specs).map(([key, val]) => `${SPECS_LABELS[key] || key}: ${val}`).join(' | ');
+          lines.push(`  规格: ${specs}`);
+          lines.push('');
+        }
+      });
+      const totalMin = Object.values(config).reduce((s, p) => s + (p?.priceMin || 0), 0);
+      const totalMax = Object.values(config).reduce((s, p) => s + (p?.priceMax || 0), 0);
+      lines.push('='.repeat(50));
+      lines.push(`预估总价: ¥${totalMin.toLocaleString()} - ¥${totalMax.toLocaleString()}`);
+      lines.push('*价格来源：京东/淘宝/拼多多 2025年5月市场均价');
+      lines.push('='.repeat(50));
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `pc-config-${Date.now()}.txt`;
+      a.click();
+    }
+  </script>
+</body>
+</html>
